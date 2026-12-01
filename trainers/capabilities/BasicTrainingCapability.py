@@ -142,7 +142,17 @@ class BasicTrainingCapability:
                     torch.cuda.empty_cache()
                     
                     batch_nodes = nodes[i:i + self.batch_size]
-                    
+
+                    # `chunk_size` is a memory device, not an optimization one. It used to
+                    # zero/step *inside* the chunk loop, so this path took an optimizer step
+                    # every 16 samples while `DQNCapability` took one every `batch_size` --
+                    # 625 steps/epoch against 313, at half the effective batch, for runs that
+                    # both declared `batch_size=32`. Every i.i.d.-vs-i-value comparison this
+                    # project has reported was confounded by it. Gradients now accumulate
+                    # across chunks and one step closes the batch.
+                    self.trainer.models[0].optim.zero_grad()
+                    accumulated_samples = 0
+
                     # Process nodes in chunks to manage memory
                     for j in range(0, len(batch_nodes), chunk_size):
                         try:
@@ -251,11 +261,15 @@ class BasicTrainingCapability:
                                 # Combine losses
                                 total_loss = loss + bias_weight * bias_loss_val
                             
-                            # Backward pass with gradient scaling
-                            self.trainer.models[0].optim.zero_grad()
-                            self.scaler.scale(total_loss).backward()
-                            self.scaler.step(self.trainer.models[0].optim)
-                            self.scaler.update()
+                            # Backward pass with gradient scaling. The criterion returns a
+                            # mean over the chunk, so weighting by the chunk's share of the
+                            # batch makes the accumulated gradient equal a single batch-sized
+                            # backward. Do not unscale between chunks -- one scaler step
+                            # closes the batch below.
+                            self.scaler.scale(
+                                total_loss * (len(chunk_data) / len(batch_nodes))
+                            ).backward()
+                            accumulated_samples += len(chunk_data)
                             
                             # Feed the DQN even though this is the non-I-value path.
                             #
@@ -318,7 +332,14 @@ class BasicTrainingCapability:
                         except Exception as e:
                             print(f"Error processing chunk: {str(e)}")
                             continue
-                    
+
+                    # One step per batch. Guarded because every chunk can be skipped -- an
+                    # unreadable image or an OOM leaves nothing accumulated, and stepping on
+                    # empty gradients would apply stale momentum.
+                    if accumulated_samples > 0:
+                        self.scaler.step(self.trainer.models[0].optim)
+                        self.scaler.update()
+
                 except RuntimeError as e:
                     if "out of memory" in str(e):
                         print("WARNING: GPU out of memory, clearing cache and skipping batch")
