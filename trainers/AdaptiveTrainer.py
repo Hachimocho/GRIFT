@@ -80,6 +80,17 @@ class AdaptiveTrainer(Trainer):
             target_groups=kwargs.get('ivalue_group_top', 3) or 3,
             enabled=self.ivalue_fairness_weight or self.ivalue_fairness_selection,
         )
+        # The measured-loss shortlist -- see trainers/capabilities/loss_shortlist.py. Built
+        # here, before CapabilityManager, for the same reason as fairness_tracker above:
+        # DQNCapability reads it in its own __init__, and the traversal factory below reads
+        # it too, so one object shared from construction is what keeps "refreshed during
+        # training" and "drawn from during selection" looking at the same epoch's scores.
+        from trainers.capabilities.loss_shortlist import LossShortlist
+        self.ivalue_shortlist = kwargs.get('ivalue_shortlist', 0)
+        self.shortlist = LossShortlist(
+            size=self.ivalue_shortlist,
+            batch_size=kwargs.get('ivalue_shortlist_batch', 256),
+        )
         print(f"AdaptiveTrainer: DQN model type set to '{self.dqn_model_type}'")
         
         # Initialize capability components
@@ -245,6 +256,7 @@ class AdaptiveTrainer(Trainer):
                 selection_mode=getattr(self, 'ivalue_selection_mode', None) or 'max',
                 selection_band=getattr(self, 'ivalue_selection_band', None) or (0.4, 0.7),
                 group_targeting=pool_targeting_for(self),
+                shortlist=getattr(self, 'shortlist', None),
             )
         elif traversal_type == "comprehensive":
             return ComprehensiveTraversal(

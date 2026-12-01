@@ -71,7 +71,7 @@ class IValueTraversal(Traversal):
                  warp_chance=0.005, predictor_update_period=50, bias_hop_period=100,
                  pessimistic_i_value=1.0, neutral_i_value=0.5, cluster_hop=None,
                  candidate_pool=0, selection_mode="max", selection_band=(0.4, 0.7),
-                 group_targeting=None):
+                 group_targeting=None, shortlist=None):
         """
         Args:
             cluster_hop: force the cluster-hopping walk on (True) or off (False). ``None``
@@ -81,6 +81,10 @@ class IValueTraversal(Traversal):
                 so an unvisited node looks worth visiting.
             neutral_i_value: default for an unmeasured node in connected mode, preserving
                 that walk's original 0.5.
+            shortlist: an optional `trainers.capabilities.loss_shortlist.LossShortlist`.
+                When enabled, `_candidates` draws its extra pool nodes from it instead of
+                the whole graph, so the pool is mostly nodes with a real measured-loss
+                score rather than an unmeasured one -- see `_candidates`.
         """
         super().__init__()
         self.graph = graph
@@ -128,6 +132,9 @@ class IValueTraversal(Traversal):
         # Restricts the drawn pool to demographic groups the model is weakest on,
         # while still drawing uniformly *within* them -- see group_targeting.py.
         self.group_targeting = group_targeting
+        # See loss_shortlist.py. `None` and a disabled shortlist behave identically --
+        # `_candidates` checks `.enabled` and `.nodes()`, not just presence.
+        self.shortlist = shortlist
         self.predictor_update_period = predictor_update_period
         self.trainer = trainer
         self.current_batch_nodes = []
@@ -206,14 +213,30 @@ class IValueTraversal(Traversal):
         Draws from the traversal's own seeded `self.rng`, so widening the pool stays
         reproducible. Duplicates are filtered by node id rather than by object, because a
         drawn node may be the same graph node as a neighbour.
+
+        When an enabled `shortlist` has scored nodes for this epoch, the extras are drawn
+        from *it* rather than uniformly from the whole graph -- otherwise widening the pool
+        mostly adds nodes with no real score, which is what made `--ivalue-candidate-pool`
+        swamp the signal in the first place (~94% of a 128-pool draws from a graph where
+        only a handful of nodes near each neighbour have ever been visited). Falls back to
+        the graph draw whenever the shortlist is absent, disabled, or not yet refreshed.
         """
         if not self.candidate_pool:
             return valid_neighbors
 
+        shortlist_nodes = (
+            self.shortlist.nodes()
+            if self.shortlist is not None and self.shortlist.enabled
+            else None
+        )
+
         seen = {n.node_id for n in valid_neighbors}
         extra = []
         for _ in range(self.candidate_pool):
-            node = self.graph.get_random_node(rng=self.rng)
+            if shortlist_nodes:
+                node = self.rng.choice(shortlist_nodes)
+            else:
+                node = self.graph.get_random_node(rng=self.rng)
             if not isinstance(node, AttributeNode):
                 continue
             if node.node_id in seen or node in visited_this_batch:

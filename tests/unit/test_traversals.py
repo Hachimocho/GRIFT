@@ -201,6 +201,7 @@ class _SelectionConfiguredTrainer(DummyTrainer):
         super().__init__()
         from trainers.capabilities.group_fairness import GroupPerformanceTracker
         from trainers.capabilities.group_targeting import GroupTargeting
+        from trainers.capabilities.loss_shortlist import LossShortlist
 
         self.ivalue_candidate_pool = 64
         self.ivalue_selection_mode = "band"
@@ -208,6 +209,7 @@ class _SelectionConfiguredTrainer(DummyTrainer):
         self.group_targeting = GroupTargeting(top_groups=2, enabled=True)
         self.ivalue_fairness_selection = fairness_selection
         self.fairness_tracker = GroupPerformanceTracker(enabled=True)
+        self.shortlist = LossShortlist(size=10, enabled=True)
         # `_create_traversal` does `kwargs.get('graph', self.graphmanager.get_graph())`,
         # which evaluates the default eagerly even when `graph` is supplied -- so this
         # attribute has to exist regardless of whether the test ends up using it.
@@ -245,6 +247,7 @@ def test_create_traversal_forwards_every_selection_knob():
         assert traversal.selection_mode == "band", label
         assert traversal.selection_band == (0.2, 0.6), label
         assert traversal.group_targeting is trainer.group_targeting, label
+        assert traversal.shortlist is trainer.shortlist, label
 
 
 def test_both_factories_swap_in_the_fairness_tracker_when_asked():
@@ -286,6 +289,7 @@ def test_create_traversal_defaults_match_ivaluetraversals_own_defaults():
     assert traversal.selection_mode == "max"
     assert traversal.selection_band == (0.4, 0.7)
     assert traversal.group_targeting is None
+    assert traversal.shortlist is None
 
 
 @pytest.mark.parametrize("traversal_name", sorted(get_traversal_classes()))

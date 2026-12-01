@@ -462,6 +462,23 @@ def parse_args(argv=None):
                              "measured per-sample loss reduction, for checking whether the "
                              "estimator tracks learning gain at all. Costs one extra DQN "
                              "forward pass per trained sample.")
+    parser.add_argument('--ivalue-shortlist', type=int, default=0,
+                        help="Uniformly resample this many nodes at the start of every "
+                             "epoch and score them with an actual forward pass under the "
+                             "model's CURRENT weights, using that measured loss as the "
+                             "I-value wherever it is available (falling back to the usual "
+                             "estimator elsewhere) -- the +0.33 signal from "
+                             "docs/ivalue_gate_result.md instead of a learned proxy that "
+                             "tops out around +0.18. Also becomes the source "
+                             "--ivalue-candidate-pool draws its extra candidates from, so "
+                             "the pool is mostly nodes with a real score rather than an "
+                             "unmeasured one. 0 disables (default): no extra forward "
+                             "passes, no behaviour change. Costs one forward pass per "
+                             "shortlisted node, per epoch.")
+    parser.add_argument('--ivalue-shortlist-batch', type=int, default=256,
+                        help="Batch size for --ivalue-shortlist's per-epoch scoring pass. "
+                             "Larger is faster wall-clock but higher peak memory; unrelated "
+                             "to --batch-size, which governs training itself.")
     parser.add_argument('--max-nodes-per-epoch', type=int, default=None,
                         help="Nodes trained on per epoch -- the run's real training "
                              "budget. --train-steps only bounds how far the traversal "

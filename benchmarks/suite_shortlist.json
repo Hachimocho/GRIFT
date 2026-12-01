@@ -1,0 +1,71 @@
+{
+  "shortlist": {
+    "description": "Does a REAL per-sample signal (measured loss, Spearman +0.33 against learning gain per docs/ivalue_gate_result.md) beat i.i.d. sampling, where every prior midband win used the untrained 'basic' DQN (+0.01, chance) on a 94%-random pool and turned out behaviorally indistinguishable from i.i.d. (verified: batch_diversity 0.0863 vs the i.i.d. control's 0.0877, frac_positive 0.860 vs 0.871, from a 2-epoch/10k-node gate run of these exact arms -- run_outputs/gate2_*). This suite's base cell is a genuine i.i.d. control (traversal_type=comprehensive, no I-value at all), which no prior sweep in this project actually had. Runs on top of the gradient-accumulation fix (BasicTrainingCapability used to take one optimizer step per 16-sample chunk against DQNCapability's one per 32-sample batch -- same declared batch_size, different step count -- so every earlier i.i.d.-vs-i-value comparison in this project was confounded and this is the first clean one. treat_midband_basic reproduces the historical champion's exact config under that fix, as the direct 'does it still win' check. treat_ewma_pess_midband is the free per-node loss EWMA with the novelty-sampler bug fixed (--ivalue-unseen-prior pessimistic; without it the unvisited-node placeholder outranked every visited node's real loss, so 'select highest I-value' silently became 'prefer whatever is unseen'). treat_shortlist_midband and treat_shortlist_max are the new --ivalue-shortlist mechanism: a uniform 20k-node subsample rescored by an actual forward pass every epoch, so the candidate pool mostly carries a real score instead of an unmeasured one. The gate found treat_shortlist_max pulls frac_positive from 0.87 to 0.50 (near-balanced) and batch_diversity from 0.0877 to 0.0708 -- a real, large behavioral change, worth testing directly against balanced accuracy. A sixth planned arm, the best learned estimator (dqn_model=residual, --dqn-fixes, pessimistic prior) under midband, was DROPPED before this sweep: its gate numbers (batch_diversity 0.0869, frac_positive 0.869) matched the i.i.d. control almost exactly, meaning it was not behaviorally selecting anything and could not produce a result worth 6-11 GPU-hours to confirm.",
+    "reference": {
+      "architectures": ["resnestdf"],
+      "traversal_type": "comprehensive",
+      "graph_type": "nonclustered",
+      "uncertainty_head": "none",
+      "graph_manager": "none",
+      "reduction_enabled": false,
+      "balance_labels": "none",
+      "edge_construction": "knn",
+      "knn_neighbors": 50,
+      "seed": 42,
+      "batch_size": 32,
+      "num_epochs": 15,
+      "cached_nodes": true,
+      "cache_file": "node_cache/cached_nodes_full.pkl",
+      "cached_nodes_count": 240333,
+      "train_steps": 4000000,
+      "max_nodes_per_epoch": 10000,
+      "val_steps": 10000,
+      "num_workers": 10,
+      "val_num_workers": 10,
+      "preprocess_workers": 8,
+      "selection_diagnostic": true,
+      "ivalue_diagnostic": true
+    },
+    "axes": ["arm"],
+    "extra_axes": {
+      "arm": {
+        "treat_midband_basic": {
+          "traversal_type": "i-value",
+          "dqn_model": "basic",
+          "ivalue_reward": "learning_gain",
+          "ivalue_state_features": true,
+          "ivalue_candidate_pool": 128,
+          "ivalue_selection": "midband",
+          "ivalue_band": "0.35,0.9"
+        },
+        "treat_ewma_pess_midband": {
+          "traversal_type": "i-value",
+          "dqn_model": "loss_ewma",
+          "ivalue_reward": "learning_gain",
+          "ivalue_state_features": true,
+          "ivalue_unseen_prior": "pessimistic",
+          "ivalue_candidate_pool": 128,
+          "ivalue_selection": "midband",
+          "ivalue_band": "0.35,0.9"
+        },
+        "treat_shortlist_midband": {
+          "traversal_type": "i-value",
+          "dqn_model": "basic",
+          "ivalue_shortlist": 20000,
+          "ivalue_shortlist_batch": 256,
+          "ivalue_candidate_pool": 128,
+          "ivalue_selection": "midband",
+          "ivalue_band": "0.35,0.9"
+        },
+        "treat_shortlist_max": {
+          "traversal_type": "i-value",
+          "dqn_model": "basic",
+          "ivalue_shortlist": 20000,
+          "ivalue_shortlist_batch": 256,
+          "ivalue_candidate_pool": 128,
+          "ivalue_selection": "max"
+        }
+      }
+    }
+  }
+}

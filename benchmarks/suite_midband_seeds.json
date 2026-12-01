@@ -1,0 +1,54 @@
+{
+  "midband_seeds": {
+    "description": "Phase 3: treat_midband_pool_seed43 reversed the seed42 win vs the plain i.i.d. baseline (0.9234 bal.acc, below i.i.d.'s 0.9248), so the headline result from Phase 1/2 is unconfirmed. This suite adds seeds to both the winning config (band 0.35,0.9, previously called 'reference') and the nominal best-of-all tuning variant from Phase 2 ('treat_midband_pool_wide', band 0.2,0.95, only ever tested at seed42) to see whether either holds up across more than two draws. The pool config already has seed42 (bal.acc 0.9336) and seed43 (0.9234) from prior sweeps -- this adds 44 (as the base 'reference' cell, since --only always keeps it -- run it as new data instead of wasting it on a seed42 duplicate) and 45. wide has only seed42 (0.9379) -- this adds 43, 44, and 45 so it gets the same seed coverage. All arms otherwise match their named config exactly.",
+    "reference": {
+      "architectures": ["resnestdf"],
+      "traversal_type": "i-value",
+      "graph_type": "nonclustered",
+      "uncertainty_head": "none",
+      "graph_manager": "none",
+      "reduction_enabled": false,
+      "balance_labels": "none",
+      "edge_construction": "knn",
+      "knn_neighbors": 50,
+      "seed": 44,
+      "batch_size": 32,
+      "num_epochs": 15,
+      "cached_nodes": true,
+      "cache_file": "node_cache/cached_nodes_full.pkl",
+      "cached_nodes_count": 240333,
+      "train_steps": 4000000,
+      "max_nodes_per_epoch": 10000,
+      "val_steps": 10000,
+      "num_workers": 10,
+      "val_num_workers": 10,
+      "preprocess_workers": 8,
+      "selection_diagnostic": true,
+      "ivalue_reward": "learning_gain",
+      "ivalue_state_features": true,
+      "ivalue_diagnostic": true,
+      "ivalue_candidate_pool": 128,
+      "ivalue_selection": "midband",
+      "ivalue_band": "0.35,0.9"
+    },
+    "axes": ["arm"],
+    "extra_axes": {
+      "arm": {
+        "treat_midband_pool_seed45": {
+          "seed": 45
+        },
+        "treat_midband_pool_wide_seed43": {
+          "ivalue_band": "0.2,0.95",
+          "seed": 43
+        },
+        "treat_midband_pool_wide_seed44": {
+          "ivalue_band": "0.2,0.95"
+        },
+        "treat_midband_pool_wide_seed45": {
+          "ivalue_band": "0.2,0.95",
+          "seed": 45
+        }
+      }
+    }
+  }
+}

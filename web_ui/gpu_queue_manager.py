@@ -110,6 +110,8 @@ ARG_MAPPING = {
     "ivalue_group_top": "--ivalue-group-top",
     "ivalue_fairness_weight": "--ivalue-fairness-weight",
     "ivalue_fairness_selection": "--ivalue-fairness-selection",
+    "ivalue_shortlist": "--ivalue-shortlist",
+    "ivalue_shortlist_batch": "--ivalue-shortlist-batch",
     "dqn_fixes": "--dqn-fixes",
     "dqn_objective": "--dqn-objective",
     "dqn_buffer_size": "--dqn-buffer-size",

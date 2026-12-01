@@ -769,6 +769,7 @@ def create_traversal(traversal_type, graph, num_pointers=1, num_steps=1000, trai
             selection_mode=getattr(trainer, 'ivalue_selection_mode', None) or 'max',
             selection_band=getattr(trainer, 'ivalue_selection_band', None) or (0.4, 0.7),
             group_targeting=pool_targeting_for(trainer),
+            shortlist=getattr(trainer, 'shortlist', None),
         )
     else:
         raise ValueError(f"Unsupported traversal type: {traversal_type}")
@@ -833,6 +834,8 @@ def create_adaptive_trainer(train_manager, model, device, attribute_metadata, cr
         ivalue_group_top=getattr(args, 'ivalue_group_top', 3),
         ivalue_fairness_weight=getattr(args, 'ivalue_fairness_weight', False),
         ivalue_fairness_selection=getattr(args, 'ivalue_fairness_selection', False),
+        ivalue_shortlist=getattr(args, 'ivalue_shortlist', 0),
+        ivalue_shortlist_batch=getattr(args, 'ivalue_shortlist_batch', 256),
     )
     return trainer
 

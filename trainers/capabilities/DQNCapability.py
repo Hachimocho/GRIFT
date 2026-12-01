@@ -152,6 +152,10 @@ class DQNCapability:
         # trainers/capabilities/group_fairness.py.
         self.fairness_tracker = getattr(trainer, 'fairness_tracker', None)
         self.fairness_weight_enabled = bool(getattr(trainer, 'ivalue_fairness_weight', False))
+        # See loss_shortlist.py. Shared with the trainer (and, through it, the traversal
+        # factory), never rebuilt here, so "refreshed during training" and "drawn from
+        # during selection" look at the same object.
+        self.shortlist = getattr(trainer, 'shortlist', None)
         self.unseen_prior = getattr(trainer, 'ivalue_unseen_prior', None) or DEFAULT_UNSEEN_PRIOR
         self.node_state = (
             NodeTrainingState(unseen_prior=self.unseen_prior)
@@ -322,7 +326,22 @@ class DQNCapability:
             return None, None
             
     def get_i_value(self, node, model_idx=0):
-        """Calculate I-value using DQN."""
+        """Calculate I-value using DQN, or a measured loss when the shortlist has one.
+
+        The shortlist check comes first and, on a hit, returns directly: a measured loss is
+        already in the same "high means informative" direction every `value_semantics`
+        eventually normalizes to (a node the model currently fits badly has high loss and
+        high I-value alike), so it needs none of the model-specific inversion below, and it
+        is not a classification-style score `update_prediction_stats` can interpret.
+        """
+        # getattr, not self.shortlist: this method is also reached from capabilities built
+        # via `__new__` in tests that only set the fields their scenario needs -- the same
+        # reason `_preprocess_batch` reads `self.preprocess_workers` defensively.
+        shortlist = getattr(self, 'shortlist', None)
+        if shortlist is not None and shortlist.enabled:
+            measured = shortlist.score(node)
+            if measured is not None:
+                return measured
         try:
             # Check if DQN models are available
             if not self.dqns or model_idx >= len(self.dqns):
@@ -432,6 +451,21 @@ class DQNCapability:
             # Before resetting: the staleness feature is read during selection, so the epoch
             # has to be current from the first traverse() call, not from the first DQN update.
             self.current_epoch = int(epoch or 0)
+
+            # Rescore the shortlist under this epoch's weights, before the traversal draws
+            # any candidates from it. A no-op when disabled. Must happen before
+            # reset_pointers/traverse, not after, or the epoch's first batches would select
+            # against a stale or (on epoch 0) empty shortlist.
+            if self.shortlist is not None and self.shortlist.enabled:
+                graph = self.trainer.graphmanager.get_graph()
+                self.shortlist.refresh(
+                    capability=self, graph=graph, rng=_stream('loss_shortlist'),
+                    epoch=self.current_epoch,
+                )
+                summary = self.shortlist.summary()
+                print(f"  loss shortlist: {summary['count']} node(s) scored, "
+                      f"mean loss={summary['mean_loss']}, "
+                      f"{summary['refresh_seconds']:.1f}s")
 
             # Reset traversal for this epoch
             traversal.reset_pointers()
