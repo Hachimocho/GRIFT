@@ -44,7 +44,7 @@ from nodes.atrnode import AttributeNode
 from traversals.Traversal import Traversal
 
 #: How `IValueTraversal` picks a candidate from the pool.
-SELECTION_MODES = ("max", "band", "min", "midband")
+SELECTION_MODES = ("max", "band", "min", "midband", "uniform")
 
 #: Graph types whose clusters are disjoint, so a pointer cannot walk between them.
 CLUSTERED_GRAPH_PREFIX = "clustered"
@@ -112,7 +112,10 @@ class IValueTraversal(Traversal):
         # band's middle, and falls back to 0 at the high edge -- see
         # `trainers.capabilities.loss_weighting.trapezoid_desirability`, which this reuses
         # rather than reimplements, so the "avoid both extremes" shape cannot drift between
-        # the selection and loss-weighting versions of the same idea.
+        # the selection and loss-weighting versions of the same idea. `uniform` ignores the
+        # I-values entirely and draws from the same pool: the control that holds the
+        # training path, the pool, and the DQN's own training fixed and removes only the
+        # ranking, so any gap between it and another mode is the ranking's doing.
         #
         # A quantile over the ~8 k-NN neighbours a bare walk sees is noise, so `band` and
         # `midband` are only meaningful with `candidate_pool` set -- Phase 0 measured those
@@ -271,6 +274,8 @@ class IValueTraversal(Traversal):
             return candidates[i_values.index(max(i_values))]
         if self.selection_mode == "min":
             return candidates[i_values.index(min(i_values))]
+        if self.selection_mode == "uniform":
+            return candidates[self.rng.randrange(len(candidates))]
 
         if self.selection_mode == "midband":
             from trainers.capabilities.loss_weighting import ivalue_weights

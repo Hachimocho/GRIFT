@@ -192,3 +192,34 @@ def test_midband_falls_back_to_uniform_when_ivalues_are_unusable():
     walk = _traversal(graph, selection_mode="midband")
     picked = walk._pick(candidates, [float("nan")] * 4)
     assert picked in candidates
+
+
+# ---------------------------------------------------------------------------
+# uniform: the i.i.d. control that keeps the i-value training path
+# ---------------------------------------------------------------------------
+
+def test_uniform_ignores_the_ivalues():
+    """Under one seed, any two value vectors must yield the same pick -- otherwise the
+    control is still being steered by the estimator it exists to remove."""
+    graph, nodes, _e = build_ring_graph(count=8)
+    candidates = nodes[:8]
+    walk = _traversal(graph, selection_mode="uniform")
+    for values in ([0.1] * 8, list(range(8)), [float("nan")] * 8, list(range(8))[::-1]):
+        walk._rng = __import__("random").Random(11)
+        picks = [walk._pick(candidates, values) for _ in range(20)]
+        if values == [0.1] * 8:
+            expected = picks
+        assert picks == expected
+
+
+def test_uniform_reaches_every_candidate_evenly():
+    graph, nodes, _e = build_ring_graph(count=10)
+    candidates = nodes[:10]
+    walk = _traversal(graph, selection_mode="uniform")
+    walk._rng = __import__("random").Random(3)
+    values = [float(index) for index in range(10)]
+    counts = {node: 0 for node in candidates}
+    for _ in range(5_000):
+        counts[walk._pick(candidates, values)] += 1
+    # 500 expected per candidate; +/-20% is ~9 sd at this sample size.
+    assert all(400 <= count <= 600 for count in counts.values()), counts

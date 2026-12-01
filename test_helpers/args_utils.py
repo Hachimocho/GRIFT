@@ -374,7 +374,7 @@ def parse_args(argv=None):
                         help="Let the comprehensive traversal's visited set persist across "
                              "epochs, making it a real exhaustive curriculum. Without this it "
                              "resamples every epoch and can never run out of data.")
-    parser.add_argument('--ivalue-selection', choices=('max', 'band', 'min', 'midband'),
+    parser.add_argument('--ivalue-selection', choices=('max', 'band', 'min', 'midband', 'uniform'),
                         default='max',
                         help="How a candidate is chosen. 'max' takes the most informative, "
                              "the historical premise. 'band' draws from a quantile RANGE "
@@ -385,7 +385,9 @@ def parse_args(argv=None):
                              "on a plateau inside --ivalue-band and tapering to its lowest "
                              "weight at and beyond the edges, so nothing is impossible, only "
                              "more or less likely. 'min' is the deliberate opposite of 'max', "
-                             "kept as a control. 'band'/'midband' need "
+                             "kept as a control. 'uniform' ignores the I-values and draws "
+                             "from the same pool -- the i.i.d. control that keeps the "
+                             "i-value training path. 'band'/'midband' need "
                              "--ivalue-candidate-pool to mean anything: a quantile over ~8 "
                              "neighbours is noise.")
     parser.add_argument('--ivalue-band', default='0.4,0.7',

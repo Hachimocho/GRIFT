@@ -1,0 +1,43 @@
+{
+  "fair_iid": {
+    "description": "The i.i.d. control the midband comparison never had. Every prior i.i.d. baseline ran through BasicTrainingCapability (comprehensive traversal), while every midband run went through DQNCapability -- two different training loops that, even after the gradient-accumulation fix, still differ (the basic path forwards two 16-sample chunks per batch, so BatchNorm sees 16 samples; the DQN path forwards all 32 at once). Gate2 also found midband's batches nearly indistinguishable from i.i.d. ones (diversity 0.0863 vs 0.0877, frac_positive 0.860 vs 0.871), so its ~0.7-point lead over i.i.d. may be the path, not the selection. This suite is the midband config from suite_midband_seeds byte-for-byte except ivalue_selection=uniform: same i-value traversal, same 128-node candidate pool, same DQN trained the same way and still queried for every candidate, but the pick ignores the I-values. Run at seeds 42-45 so each cell pairs with an existing midband run (42: sweep_20260828_153214, 43: sweep_20260903_115600, 44/45: sweep_20260908_162120). midband minus this = the effect of ranking by I-value; this minus the comprehensive control (0.9230 at seed 42, sweep_20260929_074832) = the effect of the training path.",
+    "reference": {
+      "architectures": ["resnestdf"],
+      "traversal_type": "i-value",
+      "graph_type": "nonclustered",
+      "uncertainty_head": "none",
+      "graph_manager": "none",
+      "reduction_enabled": false,
+      "balance_labels": "none",
+      "edge_construction": "knn",
+      "knn_neighbors": 50,
+      "seed": 42,
+      "batch_size": 32,
+      "num_epochs": 15,
+      "cached_nodes": true,
+      "cache_file": "node_cache/cached_nodes_full.pkl",
+      "cached_nodes_count": 240333,
+      "train_steps": 4000000,
+      "max_nodes_per_epoch": 10000,
+      "val_steps": 10000,
+      "num_workers": 10,
+      "val_num_workers": 10,
+      "preprocess_workers": 8,
+      "selection_diagnostic": true,
+      "ivalue_reward": "learning_gain",
+      "ivalue_state_features": true,
+      "ivalue_diagnostic": true,
+      "ivalue_candidate_pool": 128,
+      "ivalue_selection": "uniform",
+      "ivalue_band": "0.35,0.9"
+    },
+    "axes": ["arm"],
+    "extra_axes": {
+      "arm": {
+        "uniform_seed43": {"seed": 43},
+        "uniform_seed44": {"seed": 44},
+        "uniform_seed45": {"seed": 45}
+      }
+    }
+  }
+}
